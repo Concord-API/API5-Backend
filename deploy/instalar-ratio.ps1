@@ -277,7 +277,7 @@ Write-Host "   http://$env:COMPUTERNAME/" -ForegroundColor Green
 foreach ($ip in $ips) { Write-Host "   http://$ip/" -ForegroundColor Green }
 Write-Host "==============================================================" -ForegroundColor Green
 if ($anterior) { Write-Host "Versao anterior guardada: $($anterior.versao). Para voltar a ela: C:\Ratio\voltar-versao.bat" }
-if ($semCarga) { Write-Host "O sistema esta no ar; as buscas trazem resultados depois da carga de dados, feita pela equipe do Ratio." -ForegroundColor Yellow }
+if ($semCarga) { Write-Host "O sistema esta no ar; as buscas trazem resultados depois da carga de dados, feita pela TI do cliente, seguindo a documentacao do Deploy." -ForegroundColor Yellow }
 Write-Host "Log desta execucao: $script:LogExecucao"
 Encerrar-Log
 exit 0
