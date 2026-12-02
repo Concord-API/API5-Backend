@@ -61,13 +61,15 @@ public sealed class ThemeSearchReader(NpgsqlDataSource dataSource, ILogger<Theme
                cfg.min_judged_for_grade AS MinJudgedForGrade,
                sm.period_start_year AS PeriodStartYear, sm.period_end_year AS PeriodEndYear,
                ts.agreement_basis AS AgreementBasis, courts.codes AS CourtCodes, n.lead::text AS Lead,
-               {(scoped ? ScopedColumns : UnscopedColumns)}
+               {(scoped ? ScopedColumns : UnscopedColumns)},
+               {ShiftColumns.Select}
         FROM {source} s
         JOIN dw.dim_theme t ON t.theme_key = s.theme_key
         LEFT JOIN dw.theme_strength ts ON ts.theme_sk = t.theme_sk
         LEFT JOIN dw.theme_summary sm ON sm.theme_sk = t.theme_sk
         LEFT JOIN dw.theme_narrative n ON n.theme_sk = t.theme_sk
         LEFT JOIN dw.strength_config cfg ON cfg.id = 1
+        {ShiftColumns.Join}
         LEFT JOIN LATERAL (
             SELECT array_agg(DISTINCT c.court_code ORDER BY c.court_code) AS codes
             FROM dw.bridge_theme_subject bts
@@ -161,7 +163,8 @@ public sealed class ThemeSearchReader(NpgsqlDataSource dataSource, ILogger<Theme
             AdditionalCourtCount = Math.Max(0, courts.Length - MaxVisibleCourts),
             Summary = row.Lead is null
                 ? null
-                : new ThemeResultSummary(JsonSerializer.Deserialize<JsonElement[]>(row.Lead) ?? [])
+                : new ThemeResultSummary(JsonSerializer.Deserialize<JsonElement[]>(row.Lead) ?? []),
+            Shift = row.Shift
         };
     }
 
@@ -190,7 +193,8 @@ public sealed class ThemeSearchReader(NpgsqlDataSource dataSource, ILogger<Theme
         {
             Courts = courts.Take(MaxVisibleCourts).ToArray(),
             AdditionalCourtCount = Math.Max(0, courts.Length - MaxVisibleCourts),
-            NumbersCourts = scopeCourts
+            NumbersCourts = scopeCourts,
+            Shift = row.Shift
         };
     }
 
@@ -217,5 +221,24 @@ public sealed class ThemeSearchReader(NpgsqlDataSource dataSource, ILogger<Theme
         long? ScopedAppealUpheld,
         long? ScopedAppealRejected,
         Array? ScopedCourtCodes,
-        DateTime? ScopedLastDecisionDate);
+        DateTime? ScopedLastDecisionDate,
+        long? ShiftEarlierUpheld,
+        long? ShiftEarlierJudged,
+        decimal? ShiftEarlierRate,
+        long? ShiftRecentUpheld,
+        long? ShiftRecentJudged,
+        decimal? ShiftRecentRate,
+        decimal? ShiftRateDifference,
+        decimal? ShiftPValue)
+    {
+        public ThemeShift? Shift => ShiftColumns.Map(
+            ShiftEarlierUpheld,
+            ShiftEarlierJudged,
+            ShiftEarlierRate,
+            ShiftRecentUpheld,
+            ShiftRecentJudged,
+            ShiftRecentRate,
+            ShiftRateDifference,
+            ShiftPValue);
+    }
 }
