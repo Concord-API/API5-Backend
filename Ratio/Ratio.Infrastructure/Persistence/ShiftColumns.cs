@@ -12,6 +12,13 @@ internal static class ShiftColumns
 
     public const string Join = "LEFT JOIN dw.theme_shift sh ON sh.theme_sk = t.theme_sk";
 
+    public const string ByThemeKey = $"""
+        SELECT {Select}
+        FROM dw.dim_theme t
+        JOIN dw.theme_shift sh ON sh.theme_sk = t.theme_sk
+        WHERE t.theme_key = @themeKey
+        """;
+
     public static ThemeShift? Map(
         long? earlierUpheld,
         long? earlierJudged,
@@ -32,4 +39,25 @@ internal static class ShiftColumns
                 recentRate ?? 0,
                 rateDifference.Value,
                 pValue.Value);
+
+    internal sealed record Row(
+        long? ShiftEarlierUpheld,
+        long? ShiftEarlierJudged,
+        decimal? ShiftEarlierRate,
+        long? ShiftRecentUpheld,
+        long? ShiftRecentJudged,
+        decimal? ShiftRecentRate,
+        decimal? ShiftRateDifference,
+        decimal? ShiftPValue)
+    {
+        public ThemeShift? Shift => Map(
+            ShiftEarlierUpheld,
+            ShiftEarlierJudged,
+            ShiftEarlierRate,
+            ShiftRecentUpheld,
+            ShiftRecentJudged,
+            ShiftRecentRate,
+            ShiftRateDifference,
+            ShiftPValue);
+    }
 }
