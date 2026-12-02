@@ -1,5 +1,9 @@
 DROP MATERIALIZED VIEW dw.theme_shift;
 
+ALTER TABLE dw.strength_config
+    ADD COLUMN shift_min_points smallint NOT NULL DEFAULT 20,
+    ADD COLUMN shift_max_p_value numeric(4, 3) NOT NULL DEFAULT 0.05;
+
 CREATE MATERIALIZED VIEW dw.theme_shift AS
 WITH windows AS (
     SELECT
@@ -18,31 +22,40 @@ eligible AS (
     WHERE w.earlier_judged >= cfg.min_judged_for_shift
       AND w.recent_judged >= cfg.min_judged_for_shift
 ),
-tested AS (
+rated AS (
     SELECT
         e.*,
         e.recent_upheld::numeric / e.recent_judged - e.earlier_upheld::numeric / e.earlier_judged AS difference,
         (e.earlier_upheld + e.recent_upheld)::numeric / (e.earlier_judged + e.recent_judged) AS pooled_rate
     FROM eligible e
+),
+tested AS (
+    SELECT
+        r.*,
+        CASE
+            WHEN r.pooled_rate IN (0, 1) THEN NULL
+            ELSE erfc(
+                abs(r.difference)
+                / sqrt(r.pooled_rate * (1 - r.pooled_rate) * (1.0 / r.earlier_judged + 1.0 / r.recent_judged))
+                / sqrt(2::numeric)
+            )::numeric
+        END AS p
+    FROM rated r
 )
 SELECT
-    theme_sk,
-    earlier_upheld,
-    earlier_judged,
-    round(earlier_upheld::numeric / earlier_judged, 3) AS earlier_rate,
-    recent_upheld,
-    recent_judged,
-    round(recent_upheld::numeric / recent_judged, 3) AS recent_rate,
-    round(difference, 3) AS rate_difference,
-    CASE
-        WHEN pooled_rate IN (0, 1) THEN NULL
-        ELSE round(erfc(
-            abs(difference)
-            / sqrt(pooled_rate * (1 - pooled_rate) * (1.0 / earlier_judged + 1.0 / recent_judged))
-            / sqrt(2::numeric)
-        )::numeric, 4)
-    END AS p_value
-FROM tested
+    t.theme_sk,
+    t.earlier_upheld,
+    t.earlier_judged,
+    round(t.earlier_upheld::numeric / t.earlier_judged, 3) AS earlier_rate,
+    t.recent_upheld,
+    t.recent_judged,
+    round(t.recent_upheld::numeric / t.recent_judged, 3) AS recent_rate,
+    round(t.difference, 3) AS rate_difference,
+    round(t.p, 4) AS p_value
+FROM tested t
+CROSS JOIN dw.strength_config cfg
+WHERE t.p < cfg.shift_max_p_value
+  AND abs(t.difference) >= cfg.shift_min_points / 100.0
 WITH NO DATA;
 
 CREATE UNIQUE INDEX idx_theme_shift_pk ON dw.theme_shift (theme_sk);
