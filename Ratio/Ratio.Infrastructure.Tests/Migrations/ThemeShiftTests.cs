@@ -42,17 +42,20 @@ public class ThemeShiftTests(PostgresFixture postgres) : IClassFixture<PostgresF
         "(6, 106, 2021, 219, 120), " +
         "(6, 106, 2021, 220, 80), " +
         "(6, 106, 2025, 219, 90), " +
-        "(6, 106, 2025, 220, 110)";
+        "(6, 106, 2025, 220, 110), " +
+        "(7, 107, 2022, 239, 20), " +
+        "(7, 107, 2025, 239, 20)";
 
     private const string Seed =
         "INSERT INTO dw.strength_config (methodology_version, reference_year) VALUES ('1.0', 2026); " +
         "INSERT INTO dw.dim_decision_outcome (outcome_code, outcome_label, counts_in_metric) VALUES " +
         "('Granted', 'Procedente', true), ('PartiallyGranted', 'Parcialmente procedente', true), ('Denied', 'Improcedente', true); " +
         "INSERT INTO dw.dim_movement (movement_code, movement_name, outcome_sk, code_verified, polarity_reference) " +
-        "SELECT m.code, m.name, o.outcome_sk, true, 'pretensao_autor' FROM (VALUES " +
-        "(219, 'Procedência', 'Granted'), " +
-        "(220, 'Improcedência', 'Denied'), " +
-        "(221, 'Procedência em Parte', 'PartiallyGranted')) AS m(code, name, outcome) " +
+        "SELECT m.code, m.name, o.outcome_sk, true, m.polarity FROM (VALUES " +
+        "(219, 'Procedência', 'Granted', 'pretensao_autor'), " +
+        "(220, 'Improcedência', 'Denied', 'pretensao_autor'), " +
+        "(221, 'Procedência em Parte', 'PartiallyGranted', 'pretensao_autor'), " +
+        "(239, 'Não-Provimento', 'Denied', 'pretensao_recorrente')) AS m(code, name, outcome, polarity) " +
         "JOIN dw.dim_decision_outcome o ON o.outcome_code = m.outcome; " +
         "INSERT INTO dw.dim_court (court_code, court_name, state_uf) VALUES ('TJSP', 'Tribunal de Justiça de São Paulo', 'SP'); " +
         "INSERT INTO dw.dim_case_class (class_name, claimant_type) VALUES ('Ação de Cobrança', 'autor_particular'); " +
@@ -153,6 +156,14 @@ public class ThemeShiftTests(PostgresFixture postgres) : IClassFixture<PostgresF
     public async Task Leaves_out_the_shift_that_is_not_significant_or_under_20_points(long themeKey)
     {
         var shift = await ShiftOfAsync(themeKey);
+
+        Assert.Null(shift);
+    }
+
+    [Fact]
+    public async Task Leaves_out_the_theme_with_appeal_decisions_only()
+    {
+        var shift = await ShiftOfAsync(7);
 
         Assert.Null(shift);
     }

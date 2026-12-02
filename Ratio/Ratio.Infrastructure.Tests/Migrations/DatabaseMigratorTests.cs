@@ -73,7 +73,8 @@ public class DatabaseMigratorTests(PostgresFixture postgres) : IClassFixture<Pos
         "V029__theme_precedent_link.sql",
         "V030__keep_themes_with_every_search_term.sql",
         "V031__theme_shift.sql",
-        "V032__keep_only_significant_theme_shifts.sql"
+        "V032__keep_only_significant_theme_shifts.sql",
+        "V033__guard_theme_shift_against_zero_judged.sql"
     ];
 
     private static string[] ScriptFileNames(IEnumerable<string> names) =>
