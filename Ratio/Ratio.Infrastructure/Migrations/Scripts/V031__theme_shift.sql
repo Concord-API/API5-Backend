@@ -1,3 +1,6 @@
+ALTER TABLE dw.strength_config
+    ADD COLUMN min_judged_for_shift smallint NOT NULL DEFAULT 20;
+
 CREATE MATERIALIZED VIEW dw.theme_shift AS
 WITH windows AS (
     SELECT
@@ -18,8 +21,9 @@ SELECT
     recent_judged,
     round(recent_upheld::numeric / recent_judged, 3) AS recent_rate
 FROM windows
-WHERE earlier_judged > 0
-  AND recent_judged > 0
+CROSS JOIN dw.strength_config cfg
+WHERE earlier_judged >= cfg.min_judged_for_shift
+  AND recent_judged >= cfg.min_judged_for_shift
 WITH NO DATA;
 
 CREATE UNIQUE INDEX idx_theme_shift_pk ON dw.theme_shift (theme_sk);
