@@ -13,6 +13,13 @@ public sealed class ThemeSearchReader(NpgsqlDataSource dataSource, ILogger<Theme
 
     private const int MaxVisibleCourts = 3;
 
+    private const string ShiftsSql = $"""
+        SELECT t.theme_key AS ThemeKey, {ShiftColumns.Select}
+        FROM dw.theme_shift sh
+        JOIN dw.dim_theme t ON t.theme_sk = sh.theme_sk
+        WHERE t.theme_key = ANY(@themeKeys)
+        """;
+
     private const string AppealPolarityLabel = "acolhimento da pretensão de quem recorreu";
 
     private static readonly string[] SuperiorCourts = ["STF", "STJ"];
@@ -129,11 +136,30 @@ public sealed class ThemeSearchReader(NpgsqlDataSource dataSource, ILogger<Theme
             var rows = await connection.QueryAsync<ThemeSearchRow>(
                 new CommandDefinition(sql, parameters, cancellationToken: cancellationToken));
 
-            return rows.Select(row => scopeCourts is null ? Map(row) : MapScoped(row, scopeCourts)).ToArray();
+            var themes = rows.Select(row => scopeCourts is null ? Map(row) : MapScoped(row, scopeCourts)).ToArray();
+            var shifts = await ReadShiftsAsync(connection, themes.Select(theme => theme.ThemeKey).ToArray(), cancellationToken);
+
+            return themes.Select(theme => theme with { Shift = shifts.GetValueOrDefault(theme.ThemeKey) }).ToArray();
         }
         catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.ObjectNotInPrerequisiteState)
         {
             logger.LogWarning(exception, "As views do DW não foram populadas: a carga ainda não foi aplicada neste banco.");
+            return [];
+        }
+    }
+
+    private static async Task<Dictionary<long, ThemeShift>> ReadShiftsAsync(
+        NpgsqlConnection connection, long[] themeKeys, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var rows = await connection.QueryAsync<ThemeShiftRow>(
+                new CommandDefinition(ShiftsSql, new { themeKeys }, cancellationToken: cancellationToken));
+
+            return rows.ToDictionary(row => row.ThemeKey, row => row.Shift!);
+        }
+        catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.ObjectNotInPrerequisiteState)
+        {
             return [];
         }
     }
@@ -218,4 +244,26 @@ public sealed class ThemeSearchReader(NpgsqlDataSource dataSource, ILogger<Theme
         long? ScopedAppealRejected,
         Array? ScopedCourtCodes,
         DateTime? ScopedLastDecisionDate);
+
+    private sealed record ThemeShiftRow(
+        long ThemeKey,
+        long? ShiftEarlierUpheld,
+        long? ShiftEarlierJudged,
+        decimal? ShiftEarlierRate,
+        long? ShiftRecentUpheld,
+        long? ShiftRecentJudged,
+        decimal? ShiftRecentRate,
+        decimal? ShiftRateDifference,
+        decimal? ShiftPValue)
+    {
+        public ThemeShift? Shift => ShiftColumns.Map(
+            ShiftEarlierUpheld,
+            ShiftEarlierJudged,
+            ShiftEarlierRate,
+            ShiftRecentUpheld,
+            ShiftRecentJudged,
+            ShiftRecentRate,
+            ShiftRateDifference,
+            ShiftPValue);
+    }
 }
