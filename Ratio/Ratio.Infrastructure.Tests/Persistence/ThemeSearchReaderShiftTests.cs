@@ -43,4 +43,18 @@ public class ThemeSearchReaderShiftTests(PostgresFixture postgres) : IClassFixtu
         Assert.Equal(FallingRate, themes.Single(theme => theme.ThemeKey == 1).Shift);
         Assert.Null(themes.Single(theme => theme.ThemeKey == 3).Shift);
     }
+
+    [Fact]
+    public async Task Keeps_the_results_when_the_theme_shift_view_was_not_populated()
+    {
+        await using (var command = _dataSource.CreateCommand("REFRESH MATERIALIZED VIEW dw.theme_shift WITH NO DATA"))
+        {
+            await command.ExecuteNonQueryAsync();
+        }
+
+        var themes = await _reader.TopThemesAsync(20, ThemeFilters.None, CancellationToken.None);
+
+        Assert.Equal([1, 2, 3], themes.Select(theme => theme.ThemeKey).Order());
+        Assert.All(themes, theme => Assert.Null(theme.Shift));
+    }
 }
