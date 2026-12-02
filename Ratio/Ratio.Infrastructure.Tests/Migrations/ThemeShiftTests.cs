@@ -16,6 +16,8 @@ public class ThemeShiftTests(PostgresFixture postgres) : IClassFixture<PostgresF
         long RecentJudged,
         decimal RecentRate);
 
+    private sealed record SignificanceRow(decimal RateDifference, decimal PValue);
+
     private const string Cases =
         "(1, 101, 2020, 219, 3), " +
         "(1, 101, 2021, 219, 10), " +
@@ -28,7 +30,11 @@ public class ThemeShiftTests(PostgresFixture postgres) : IClassFixture<PostgresF
         "(2, 102, 2022, 220, 20), " +
         "(2, 102, 2025, 219, 19), " +
         "(3, 103, 2023, 219, 19), " +
-        "(3, 103, 2026, 220, 20)";
+        "(3, 103, 2026, 220, 20), " +
+        "(4, 104, 2022, 219, 60), " +
+        "(4, 104, 2022, 220, 40), " +
+        "(4, 104, 2025, 219, 40), " +
+        "(4, 104, 2025, 220, 60)";
 
     private const string Seed =
         "INSERT INTO dw.strength_config (methodology_version, reference_year) VALUES ('1.0', 2026); " +
@@ -96,6 +102,15 @@ public class ThemeShiftTests(PostgresFixture postgres) : IClassFixture<PostgresF
             new { themeKey });
     }
 
+    private async Task<SignificanceRow?> SignificanceOfAsync(long themeKey)
+    {
+        await using var connection = _dataSource.CreateConnection();
+        return await connection.QuerySingleOrDefaultAsync<SignificanceRow>(
+            "SELECT s.rate_difference AS RateDifference, s.p_value AS PValue " +
+            "FROM dw.theme_shift s JOIN dw.dim_theme t ON t.theme_sk = s.theme_sk WHERE t.theme_key = @themeKey",
+            new { themeKey });
+    }
+
     [Fact]
     public async Task Computes_the_upheld_rate_of_each_window_with_its_judged_count()
     {
@@ -112,5 +127,15 @@ public class ThemeShiftTests(PostgresFixture postgres) : IClassFixture<PostgresF
         var shift = await ShiftOfAsync(themeKey);
 
         Assert.Null(shift);
+    }
+
+    [Theory]
+    [InlineData(1, -0.489, 0.0013)]
+    [InlineData(4, -0.2, 0.0047)]
+    public async Task Records_the_rate_difference_and_the_two_proportion_p_value(long themeKey, double difference, double pValue)
+    {
+        var significance = await SignificanceOfAsync(themeKey);
+
+        Assert.Equal(new SignificanceRow((decimal)difference, (decimal)pValue), significance);
     }
 }
