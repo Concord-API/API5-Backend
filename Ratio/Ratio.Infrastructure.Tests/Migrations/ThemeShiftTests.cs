@@ -24,7 +24,11 @@ public class ThemeShiftTests(PostgresFixture postgres) : IClassFixture<PostgresF
         "(1, 101, 2025, 219, 4), " +
         "(1, 101, 2025, 220, 10), " +
         "(1, 101, 2026, 219, 2), " +
-        "(1, 101, 2026, 220, 6)";
+        "(1, 101, 2026, 220, 6), " +
+        "(2, 102, 2022, 220, 20), " +
+        "(2, 102, 2025, 219, 19), " +
+        "(3, 103, 2023, 219, 19), " +
+        "(3, 103, 2026, 220, 20)";
 
     private const string Seed =
         "INSERT INTO dw.strength_config (methodology_version, reference_year) VALUES ('1.0', 2026); " +
@@ -98,5 +102,15 @@ public class ThemeShiftTests(PostgresFixture postgres) : IClassFixture<PostgresF
         var shift = await ShiftOfAsync(1);
 
         Assert.Equal(new ShiftRow(1, 16, 21, 0.762m, 6, 22, 0.273m), shift);
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    public async Task Leaves_out_the_theme_with_fewer_than_20_judged_cases_in_a_window(long themeKey)
+    {
+        var shift = await ShiftOfAsync(themeKey);
+
+        Assert.Null(shift);
     }
 }
