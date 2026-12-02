@@ -51,9 +51,6 @@ public static class ShiftingThemesSeed
         "SELECT dc.case_sk, dc.court_sk, m.movement_sk, sc.year * 10000 + 615, make_date(sc.year, 6, 15)::timestamptz, 'https://example.org', now(), 'evt:' || dc.case_sk " +
         "FROM seed_case sc JOIN dw.dim_case dc ON dc.case_number = sc.case_number JOIN dw.dim_movement m ON m.movement_code = sc.movement_code;";
 
-    private static readonly string[] Views =
-        ["case_current_result", "theme_summary", "theme_strength", "theme_by_year", "theme_shift"];
-
     public static async Task LoadAsync(NpgsqlDataSource dataSource)
     {
         await ExecuteAsync(dataSource, Seed);
@@ -62,10 +59,43 @@ public static class ShiftingThemesSeed
 
     public static async Task RefreshAsync(NpgsqlDataSource dataSource)
     {
-        foreach (var view in Views)
+        while (true)
         {
-            await ExecuteAsync(dataSource, $"REFRESH MATERIALIZED VIEW dw.{view}");
+            var pending = await PendingViewsAsync(dataSource);
+            var refreshed = 0;
+
+            foreach (var view in pending)
+            {
+                try
+                {
+                    await ExecuteAsync(dataSource, $"REFRESH MATERIALIZED VIEW dw.{view}");
+                    refreshed++;
+                }
+                catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.ObjectNotInPrerequisiteState)
+                {
+                }
+            }
+
+            if (refreshed == 0)
+            {
+                return;
+            }
         }
+    }
+
+    private static async Task<List<string>> PendingViewsAsync(NpgsqlDataSource dataSource)
+    {
+        await using var command = dataSource.CreateCommand(
+            "SELECT matviewname FROM pg_matviews WHERE schemaname = 'dw' AND NOT ispopulated ORDER BY matviewname");
+        await using var reader = await command.ExecuteReaderAsync();
+        var views = new List<string>();
+
+        while (await reader.ReadAsync())
+        {
+            views.Add(reader.GetString(0));
+        }
+
+        return views;
     }
 
     private static async Task ExecuteAsync(NpgsqlDataSource dataSource, string sql)
