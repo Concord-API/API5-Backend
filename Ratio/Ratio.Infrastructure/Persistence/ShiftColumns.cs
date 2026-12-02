@@ -10,8 +10,6 @@ internal static class ShiftColumns
                sh.rate_difference AS ShiftRateDifference, sh.p_value AS ShiftPValue
         """;
 
-    public const string Join = "LEFT JOIN dw.theme_shift sh ON sh.theme_sk = t.theme_sk";
-
     public const string ByThemeKey = $"""
         SELECT {Select}
         FROM dw.dim_theme t
