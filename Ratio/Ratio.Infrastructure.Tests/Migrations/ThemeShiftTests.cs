@@ -34,7 +34,15 @@ public class ThemeShiftTests(PostgresFixture postgres) : IClassFixture<PostgresF
         "(4, 104, 2022, 219, 60), " +
         "(4, 104, 2022, 220, 40), " +
         "(4, 104, 2025, 219, 40), " +
-        "(4, 104, 2025, 220, 60)";
+        "(4, 104, 2025, 220, 60), " +
+        "(5, 105, 2023, 219, 12), " +
+        "(5, 105, 2023, 220, 8), " +
+        "(5, 105, 2026, 219, 8), " +
+        "(5, 105, 2026, 220, 12), " +
+        "(6, 106, 2021, 219, 120), " +
+        "(6, 106, 2021, 220, 80), " +
+        "(6, 106, 2025, 219, 90), " +
+        "(6, 106, 2025, 220, 110)";
 
     private const string Seed =
         "INSERT INTO dw.strength_config (methodology_version, reference_year) VALUES ('1.0', 2026); " +
@@ -137,5 +145,15 @@ public class ThemeShiftTests(PostgresFixture postgres) : IClassFixture<PostgresF
         var significance = await SignificanceOfAsync(themeKey);
 
         Assert.Equal(new SignificanceRow((decimal)difference, (decimal)pValue), significance);
+    }
+
+    [Theory]
+    [InlineData(5)]
+    [InlineData(6)]
+    public async Task Leaves_out_the_shift_that_is_not_significant_or_under_20_points(long themeKey)
+    {
+        var shift = await ShiftOfAsync(themeKey);
+
+        Assert.Null(shift);
     }
 }
