@@ -23,6 +23,8 @@ public sealed record CaseMovement(DateOnly Date, string Description);
 
 public sealed record CaseSource(string Name, string Url, DateTimeOffset ExtractedAt);
 
+public sealed record CaseLink(string Url, bool Direct, string? Notice = null);
+
 public sealed record CaseDetail(
     string? CaseNumber,
     string? Court,
@@ -32,7 +34,8 @@ public sealed record CaseDetail(
     CaseFields? Fields,
     IReadOnlyList<string> MissingFields,
     IReadOnlyList<CaseMovement> Movements,
-    CaseSource? Source);
+    CaseSource? Source,
+    CaseLink? Link = null);
 
 public sealed record CaseSiteRecord(
     string CaseNumber,
@@ -43,7 +46,15 @@ public sealed record CaseSiteRecord(
     CaseFields? Fields,
     IReadOnlyList<CaseMovement> Movements,
     string? SourceUrl,
-    DateTimeOffset? ExtractedAt);
+    DateTimeOffset? ExtractedAt,
+    string? OfficialLink = null,
+    string? OfficialLinkType = null);
+
+public sealed record CaseDataJudRecord(
+    CaseFields Fields,
+    IReadOnlyList<CaseMovement> Movements,
+    string SourceUrl,
+    DateTimeOffset ExtractedAt);
 
 public interface ICaseDetailReader
 {

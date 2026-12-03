@@ -107,6 +107,71 @@ public class CaseDetailReaderTests(PostgresFixture postgres) : IClassFixture<Pos
         Assert.Null(detail.CaseNumber);
     }
 
+    private const string StjCase = "11809910820248260100";
+
+    private const string DataJudData =
+        "INSERT INTO dw.dim_court (court_code, court_name, state_uf) VALUES ('STJ', 'Superior Tribunal de Justiça', 'DF'); " +
+        "INSERT INTO dw.dim_case_class (class_name) VALUES ('Agravo em Recurso Especial'); " +
+        "INSERT INTO dw.dim_case (case_number, case_number_formatted, court_sk, case_class_sk, court_level, secrecy_level, filed_at, source, extracted_at, source_link, source_link_type) " +
+        "SELECT '" + StjCase + "', '1180991-08.2024.8.26.0100', c.court_sk, cc.case_class_sk, 'Superior', 0, '2026-06-25', 'datajud', '2026-10-25T03:04:28Z', " +
+        "'https://processo.stj.jus.br/processo/pesquisa/', 'portal' " +
+        "FROM dw.dim_court c, dw.dim_case_class cc WHERE c.court_code = 'STJ'; " +
+        "INSERT INTO dw.dim_subject (subject_name, subject_code) VALUES ('Indenização por Dano Moral', 7779), ('Atraso de vôo', 4829); " +
+        "INSERT INTO dw.bridge_case_subject (case_sk, subject_sk) SELECT dc.case_sk, s.subject_sk FROM dw.dim_case dc, dw.dim_subject s WHERE dc.case_number = '" + StjCase + "'; " +
+        "INSERT INTO dw.dim_judging_body (court_sk, body_name) SELECT court_sk, b.name FROM dw.dim_court, " +
+        "(VALUES (convert_from(convert_to('SECRETARIA JUDICIÁRIA', 'UTF8'), 'LATIN1')), ('Quarta Turma')) AS b(name) WHERE court_code = 'STJ'; " +
+        "INSERT INTO dw.dim_decision_outcome (outcome_code, outcome_label, counts_in_metric) VALUES ('Denied', 'Improcedente', true), ('Other', 'Outro', false); " +
+        "INSERT INTO dw.dim_movement (movement_code, movement_name, outcome_sk, code_verified, polarity_reference) " +
+        "SELECT 239, 'Não-Provimento', outcome_sk, true, 'pretensao_recorrente' FROM dw.dim_decision_outcome WHERE outcome_code = 'Denied'; " +
+        "INSERT INTO dw.dim_movement (movement_code, movement_name, outcome_sk, code_verified) " +
+        "SELECT v.code, v.name, outcome_sk, false FROM dw.dim_decision_outcome, (VALUES (132, 'Recebimento'), (26, 'Distribuição')) AS v(code, name) " +
+        "WHERE outcome_code = 'Other'; " +
+        "INSERT INTO dw.fact_case_event (case_sk, court_sk, judging_body_sk, movement_sk, occurred_at, source_url, extracted_at, natural_key) " +
+        "SELECT dc.case_sk, dc.court_sk, jb.judging_body_sk, m.movement_sk, e.at, " +
+        "'https://api-publica.datajud.cnj.jus.br/api_publica_stj/_search', '2026-10-25T03:04:28Z', 'stj:' || e.code " +
+        "FROM (VALUES (132, TIMESTAMPTZ '2026-06-25T10:18:25Z', 'SECRETARIA'), (26, TIMESTAMPTZ '2026-07-06T12:45:08Z', 'Quarta'), " +
+        "(239, TIMESTAMPTZ '2026-10-21T10:10:00Z', 'Quarta')) AS e(code, at, body) " +
+        "JOIN dw.dim_movement m ON m.movement_code = e.code " +
+        "JOIN dw.dim_judging_body jb ON jb.body_name LIKE e.body || '%' " +
+        "CROSS JOIN dw.dim_case dc WHERE dc.case_number = '" + StjCase + "';";
+
+    [Fact]
+    public async Task Reads_the_DataJud_data_of_a_case_without_a_site_source()
+    {
+        await using (var command = _dataSource.CreateCommand(DataJudData))
+        {
+            await command.ExecuteNonQueryAsync();
+        }
+
+        var detail = await _reader.GetAsync(StjCase, CancellationToken.None);
+
+        Assert.Equal(CaseAvailability.Available, detail!.Status);
+        Assert.Equal("1180991-08.2024.8.26.0100", detail.CaseNumber);
+        Assert.Equal("STJ", detail.Court);
+        var fields = detail.Fields!;
+        Assert.Equal("Agravo em Recurso Especial", fields.CaseClass);
+        Assert.Equal(["Atraso de vôo", "Indenização por Dano Moral"], fields.Subjects);
+        Assert.Equal("Quarta Turma", fields.JudgingBody);
+        Assert.Null(fields.Judge);
+        Assert.Equal(new DateOnly(2026, 6, 25), fields.FiledAt);
+        Assert.Equal(new DateOnly(2026, 10, 21), fields.DecisionDate);
+        Assert.Equal("Não-Provimento", fields.DecisionResult);
+        Assert.Null(fields.Situation);
+        Assert.Equal(["judge", "situation"], detail.MissingFields);
+        Assert.Equal(
+            [
+                "Não-Provimento · Quarta Turma",
+                "Distribuição · Quarta Turma",
+                "Recebimento · SECRETARIA JUDICIÁRIA"
+            ],
+            detail.Movements.Select(movement => movement.Description));
+        Assert.Equal(new DateOnly(2026, 10, 21), detail.Movements[0].Date);
+        Assert.Equal("DataJud (CNJ)", detail.Source!.Name);
+        Assert.Equal(new DateTimeOffset(2026, 10, 25, 3, 4, 28, TimeSpan.Zero), detail.Source.ExtractedAt);
+        Assert.True(detail.Link!.Direct);
+        Assert.Equal("https://consulta-processo.web.stj.jus.br/resultados?nu=11809910820248260100", detail.Link.Url);
+    }
+
     [Fact]
     public async Task Returns_null_for_a_case_outside_the_sample()
     {
