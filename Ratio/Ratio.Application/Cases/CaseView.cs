@@ -21,11 +21,28 @@ public static class CaseView
         ["STJ"] = "a consulta processual do STJ bloqueia acesso automatizado"
     };
 
-    public static CaseDetail From(CaseSiteRecord record)
+    private const string DataJudSourceName = "DataJud (CNJ)";
+    private const string DataJudMissingMessage = "O DataJud (CNJ) não publica estes campos para este processo.";
+
+    public static CaseDetail From(CaseSiteRecord record, CaseDataJudRecord? dataJud = null)
     {
         if (record.Sealed || record.SiteStatus == "sealed")
         {
             return new(null, null, null, CaseAvailability.Sealed, SealedMessage, null, [], [], null);
+        }
+
+        return Build(record, dataJud) with { Link = LinkOf(record) };
+    }
+
+    private static CaseLink? LinkOf(CaseSiteRecord record) =>
+        OfficialLinks.For(record.Court, record.CaseNumber, record.OfficialLink, record.OfficialLinkType);
+
+    private static CaseDetail Build(CaseSiteRecord record, CaseDataJudRecord? dataJud)
+    {
+
+        if (dataJud is not null && !FoundOnSite(record))
+        {
+            return FromDataJud(record, dataJud);
         }
 
         if (!SiteSources.TryGetValue(record.Court, out var sourceName))
@@ -66,6 +83,29 @@ public static class CaseView
             missing,
             record.Movements,
             source);
+    }
+
+    private static bool FoundOnSite(CaseSiteRecord record) =>
+        SiteSources.ContainsKey(record.Court)
+        && record.SiteStatus == "found"
+        && record.Fields is not null
+        && record.SourceUrl is not null
+        && record.ExtractedAt is not null;
+
+    private static CaseDetail FromDataJud(CaseSiteRecord record, CaseDataJudRecord dataJud)
+    {
+        var missing = MissingFields(dataJud.Fields);
+
+        return new(
+            record.CaseNumber,
+            record.Court,
+            record.CourtLevel,
+            CaseAvailability.Available,
+            missing.Count == 0 ? null : DataJudMissingMessage,
+            dataJud.Fields,
+            missing,
+            dataJud.Movements,
+            new CaseSource(DataJudSourceName, dataJud.SourceUrl, dataJud.ExtractedAt));
     }
 
     private static string SourcelessMessage(string court) =>

@@ -11,7 +11,7 @@ public class CasesControllerTests(PostgresFixture postgres) : IClassFixture<Post
     private const string SealedOnTheSite = "10000036720248260100";
 
     private static readonly string[] CaseFields =
-        ["caseNumber", "court", "courtLevel", "status", "message", "fields", "missingFields", "movements", "source"];
+        ["caseNumber", "court", "courtLevel", "status", "message", "fields", "missingFields", "movements", "source", "link"];
 
     private static readonly string[] DetailFields =
         ["caseClass", "subjects", "judgingBody", "judge", "filedAt", "decisionDate", "decisionResult", "situation"];
