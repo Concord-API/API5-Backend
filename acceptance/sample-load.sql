@@ -104,5 +104,7 @@ REFRESH MATERIALIZED VIEW dw.theme_provenance;
 REFRESH MATERIALIZED VIEW dw.theme_by_court;
 REFRESH MATERIALIZED VIEW dw.theme_by_judging_body;
 REFRESH MATERIALIZED VIEW dw.theme_court_activity;
+REFRESH MATERIALIZED VIEW dw.theme_by_year;
+REFRESH MATERIALIZED VIEW dw.theme_precedent_split;
 
 COMMIT;

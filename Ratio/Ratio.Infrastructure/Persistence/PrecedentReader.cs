@@ -7,8 +7,8 @@ namespace Ratio.Infrastructure.Persistence;
 
 public sealed class PrecedentReader(NpgsqlDataSource dataSource) : IPrecedentReader
 {
-    private const string SourceName = "STJ, Precedentes qualificados";
-    private const string SourceUrl = "https://dadosabertos.web.stj.jus.br/dataset/precedentes-qualificados";
+    internal const string SourceName = "STJ, Precedentes qualificados";
+    internal const string SourceUrl = "https://dadosabertos.web.stj.jus.br/dataset/precedentes-qualificados";
 
     private const string ThemeSql = "SELECT theme_sk FROM dw.dim_theme WHERE theme_key = @themeKey";
 
