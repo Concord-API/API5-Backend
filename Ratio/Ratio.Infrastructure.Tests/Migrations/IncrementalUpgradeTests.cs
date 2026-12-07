@@ -38,7 +38,8 @@ public sealed class IncrementalUpgradeTests(PostgresFixture postgres) : IClassFi
                 "Ratio.Infrastructure.Migrations.Scripts.V028__court_site_case.sql",
                 "Ratio.Infrastructure.Migrations.Scripts.V029__theme_precedent_link.sql",
                 "Ratio.Infrastructure.Migrations.Scripts.V030__keep_themes_with_every_search_term.sql",
-                "Ratio.Infrastructure.Migrations.Scripts.V034__related_repetitive_theme.sql"
+                "Ratio.Infrastructure.Migrations.Scripts.V034__related_repetitive_theme.sql",
+                "Ratio.Infrastructure.Migrations.Scripts.V035__theme_precedent_split.sql"
             ],
             appliedScripts);
 
