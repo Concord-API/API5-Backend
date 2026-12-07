@@ -47,6 +47,14 @@ public class ThemesController(
             unavailable = [.. unavailable, UnavailableBlocks.RelatedDoctrine()];
         }
 
+        var precedentSplit = theme.PrecedentSplit;
+
+        if (precedentSplit is null || !precedentSplit.HasBothSides())
+        {
+            unavailable = [.. unavailable, UnavailableBlocks.PrecedentSplit(precedentSplit)];
+            precedentSplit = null;
+        }
+
         var scope = DeclaredScope.Describe(await scopeReader.GetCourtsAsync(cancellationToken));
 
         return Ok(theme with
@@ -55,6 +63,7 @@ public class ThemesController(
             Unavailable = unavailable,
             Provenance = provenance,
             RelatedDoctrine = relatedDoctrine,
+            PrecedentSplit = precedentSplit,
             Scope = scope,
             Citation = ThemeCitation.Compose(theme with { Summary = summary }, provenance, scope)
         });
