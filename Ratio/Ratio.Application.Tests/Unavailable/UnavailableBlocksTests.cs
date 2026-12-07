@@ -87,3 +87,40 @@ public class RelatedDoctrineUnavailableTests
         Assert.Equal("Não há doutrina relacionada a este tema acima do limiar de similaridade declarado.", item.Message);
     }
 }
+
+public class PrecedentSplitUnavailableTests
+{
+    private static readonly PrecedentSplit UnderTheFloor = new(
+        new SplitPrecedent("Tema", 958, "A tarifa de cadastro é válida.", new DateOnly(2022, 3, 15), "https://stj.jus.br/958"),
+        "embedding_cosine+lexical",
+        0.75,
+        0.6,
+        20,
+        new SplitSide(15, 19, null),
+        new SplitSide(2400, 3150, 0.762m),
+        new PrecedentSource("STJ, Precedentes qualificados", "https://stj.jus.br", null));
+
+    [Fact]
+    public void Says_the_split_does_not_apply_without_a_related_repetitive_theme()
+    {
+        var item = UnavailableBlocks.PrecedentSplit(null);
+
+        Assert.Equal("precedentSplit", item.Block);
+        Assert.Equal(UnavailableReason.NotApplicable, item.Reason);
+        Assert.Equal(
+            "Este tema não tem Tema repetitivo do STJ julgado com similaridade acima do limiar declarado.",
+            item.Message);
+    }
+
+    [Fact]
+    public void Gives_both_counts_and_the_floor_when_a_side_is_under_it()
+    {
+        var item = UnavailableBlocks.PrecedentSplit(UnderTheFloor);
+
+        Assert.Equal("precedentSplit", item.Block);
+        Assert.Equal(UnavailableReason.NotApplicable, item.Reason);
+        Assert.Equal(
+            "Há 19 processos julgados antes de 15/03/2022 e 3.150 depois; cada lado precisa de pelo menos 20 para a comparação.",
+            item.Message);
+    }
+}
