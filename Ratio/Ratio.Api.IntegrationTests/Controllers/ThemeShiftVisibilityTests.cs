@@ -112,6 +112,14 @@ public class ThemeShiftVisibilityTests(PostgresFixture postgres) : IClassFixture
     }
 
     [Fact]
+    public async Task Hides_the_shift_of_20_points_that_is_not_significant()
+    {
+        await AddRecentCasesAsync(upheld: 7, total: 10);
+
+        await AssertHiddenEverywhereAsync();
+    }
+
+    [Fact]
     public async Task Shows_the_shift_once_the_recent_window_reaches_20_judged_cases()
     {
         await AddRecentCasesAsync(upheld: 0, total: 10);
