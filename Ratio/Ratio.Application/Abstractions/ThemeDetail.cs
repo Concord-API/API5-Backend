@@ -24,6 +24,8 @@ public sealed record ThemeDetail(
 
     public YearlyTrend? YearlyTrend { get; init; }
 
+    public ThemeShift? Shift { get; init; }
+
     public PrecedentSplit? PrecedentSplit { get; init; }
 
     public string PartialTreatment => "Na nota de força, a procedência em parte conta como acolhimento.";

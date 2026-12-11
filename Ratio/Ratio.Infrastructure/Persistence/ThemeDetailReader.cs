@@ -138,6 +138,7 @@ public sealed class ThemeDetailReader(NpgsqlDataSource dataSource, ILogger<Theme
 
             var activity = await ReadCourtActivityAsync(connection, themeKey, cancellationToken);
             var yearlyAlignments = await ReadYearlyAlignmentsAsync(connection, themeKey, cancellationToken);
+            var shift = await ReadShiftAsync(connection, themeKey, cancellationToken);
             var precedentSplit = await ReadPrecedentSplitAsync(connection, themeKey, cancellationToken);
 
             return Map(row) with
@@ -146,6 +147,7 @@ public sealed class ThemeDetailReader(NpgsqlDataSource dataSource, ILogger<Theme
                 CourtAlignments = courtAlignments.Select(alignment => WithActivity(MapCourtAlignment(alignment), activity)).ToArray(),
                 YearlyAlignments = yearlyAlignments.Select(MapYearlyAlignment).ToArray(),
                 YearlyTrend = MapYearlyTrend(yearlyAlignments),
+                Shift = shift,
                 PrecedentSplit = precedentSplit
             };
         }
@@ -297,6 +299,21 @@ public sealed class ThemeDetailReader(NpgsqlDataSource dataSource, ILogger<Theme
         catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.ObjectNotInPrerequisiteState)
         {
             return [];
+        }
+    }
+
+    private static async Task<ThemeShift?> ReadShiftAsync(
+        NpgsqlConnection connection, long themeKey, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var row = await connection.QuerySingleOrDefaultAsync<ShiftColumns.Row>(
+                new CommandDefinition(ShiftColumns.ByThemeKey, new { themeKey }, cancellationToken: cancellationToken));
+            return row?.Shift;
+        }
+        catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.ObjectNotInPrerequisiteState)
+        {
+            return null;
         }
     }
 

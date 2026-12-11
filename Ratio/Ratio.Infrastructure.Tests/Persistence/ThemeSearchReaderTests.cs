@@ -61,6 +61,8 @@ public class ThemeSearchReaderTests : IClassFixture<PostgresFixture>, IAsyncLife
         await ExecuteAsync("REFRESH MATERIALIZED VIEW dw.theme_strength");
         await ExecuteAsync("REFRESH MATERIALIZED VIEW dw.theme_by_court");
         await ExecuteAsync("REFRESH MATERIALIZED VIEW dw.theme_court_activity");
+        await ExecuteAsync("REFRESH MATERIALIZED VIEW dw.theme_by_year");
+        await ExecuteAsync("REFRESH MATERIALIZED VIEW dw.theme_shift");
     }
 
     private async Task<TopTheme[]> TopThemesAsync(int limit)
