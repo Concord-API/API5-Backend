@@ -37,7 +37,7 @@ public class DatabaseMigratorTests(PostgresFixture postgres) : IClassFixture<Pos
         "theme_narrative"
     ];
 
-    private static readonly string[] MaterializedViews = ["case_current_result", "data_provenance", "theme_appeal_by_instance", "theme_by_court", "theme_by_judging_body", "theme_by_year", "theme_court_activity", "theme_outcome_distribution", "theme_provenance", "theme_strength", "theme_summary"];
+    private static readonly string[] MaterializedViews = ["case_current_result", "data_provenance", "theme_appeal_by_instance", "theme_by_court", "theme_by_judging_body", "theme_by_year", "theme_court_activity", "theme_outcome_distribution", "theme_provenance", "theme_shift", "theme_strength", "theme_summary"];
 
     private static readonly string[] Scripts =
     [
@@ -71,7 +71,10 @@ public class DatabaseMigratorTests(PostgresFixture postgres) : IClassFixture<Pos
         "V027__expand_search_query_once.sql",
         "V028__court_site_case.sql",
         "V029__theme_precedent_link.sql",
-        "V030__keep_themes_with_every_search_term.sql"
+        "V030__keep_themes_with_every_search_term.sql",
+        "V031__theme_shift.sql",
+        "V032__keep_only_significant_theme_shifts.sql",
+        "V033__guard_theme_shift_against_zero_judged.sql"
     ];
 
     private static string[] ScriptFileNames(IEnumerable<string> names) =>
