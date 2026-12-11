@@ -1,9 +1,12 @@
+using System.Globalization;
 using Ratio.Application.Abstractions;
 
 namespace Ratio.Application.Unavailable;
 
 public static class UnavailableBlocks
 {
+    private static readonly CultureInfo Portuguese = CultureInfo.GetCultureInfo("pt-BR");
+
     public static IReadOnlyList<UnavailableBlock> Sourceless { get; } =
     [
         new("caseLawCitation", UnavailableReason.SourceUnavailable,
@@ -39,4 +42,17 @@ public static class UnavailableBlocks
     public static UnavailableBlock ThemeShifts() =>
         new("themeShifts", UnavailableReason.NotApplicable,
             "Nenhum tema mudou de forma significativa entre 2021–2024 e 2025–2026.");
+
+    public static UnavailableBlock PrecedentSplit(PrecedentSplit? split) =>
+        split is null
+            ? new("precedentSplit", UnavailableReason.NotApplicable,
+                "Este tema não tem Tema repetitivo do STJ julgado com similaridade acima do limiar declarado.")
+            : new("precedentSplit", UnavailableReason.NotApplicable,
+                string.Format(
+                    Portuguese,
+                    "Há {0:N0} processos julgados antes de {1:dd/MM/yyyy} e {2:N0} depois; cada lado precisa de pelo menos {3:N0} para a comparação.",
+                    split.Before.Judged,
+                    split.Precedent.JudgedAt,
+                    split.After.Judged,
+                    split.MinJudged));
 }

@@ -92,6 +92,22 @@ public sealed class ThemeDetailReader(NpgsqlDataSource dataSource, ILogger<Theme
         ORDER BY y.year
         """;
 
+    private const string PrecedentSplitSql = """
+        SELECT p.precedent_kind AS Kind, p.precedent_number AS Number, p.thesis AS Thesis,
+               s.judged_at AS JudgedAt, p.source_url AS Link, p.extracted_at AS ExtractedAt,
+               s.link_method AS LinkMethod,
+               round(s.similarity::numeric, 4)::double precision AS Similarity,
+               round(s.similarity_threshold::numeric, 4)::double precision AS SimilarityThreshold,
+               cfg.min_judged_for_precedent_split AS MinJudged,
+               s.before_upheld AS BeforeUpheld, s.before_judged AS BeforeJudged, s.before_rate AS BeforeRate,
+               s.after_upheld AS AfterUpheld, s.after_judged AS AfterJudged, s.after_rate AS AfterRate
+        FROM dw.theme_precedent_split s
+        JOIN dw.dim_theme t ON t.theme_sk = s.theme_sk
+        JOIN dw.dim_precedent p ON p.precedent_sk = s.precedent_sk
+        CROSS JOIN dw.strength_config cfg
+        WHERE t.theme_key = @themeKey
+        """;
+
     public async Task<ThemeDetail?> GetThemeAsync(long themeKey, CancellationToken cancellationToken)
     {
         try
@@ -123,6 +139,7 @@ public sealed class ThemeDetailReader(NpgsqlDataSource dataSource, ILogger<Theme
             var activity = await ReadCourtActivityAsync(connection, themeKey, cancellationToken);
             var yearlyAlignments = await ReadYearlyAlignmentsAsync(connection, themeKey, cancellationToken);
             var shift = await ReadShiftAsync(connection, themeKey, cancellationToken);
+            var precedentSplit = await ReadPrecedentSplitAsync(connection, themeKey, cancellationToken);
 
             return Map(row) with
             {
@@ -130,7 +147,8 @@ public sealed class ThemeDetailReader(NpgsqlDataSource dataSource, ILogger<Theme
                 CourtAlignments = courtAlignments.Select(alignment => WithActivity(MapCourtAlignment(alignment), activity)).ToArray(),
                 YearlyAlignments = yearlyAlignments.Select(MapYearlyAlignment).ToArray(),
                 YearlyTrend = MapYearlyTrend(yearlyAlignments),
-                Shift = shift
+                Shift = shift,
+                PrecedentSplit = precedentSplit
             };
         }
         catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.ObjectNotInPrerequisiteState)
@@ -299,6 +317,35 @@ public sealed class ThemeDetailReader(NpgsqlDataSource dataSource, ILogger<Theme
         }
     }
 
+    private static async Task<PrecedentSplit?> ReadPrecedentSplitAsync(
+        NpgsqlConnection connection, long themeKey, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var row = await connection.QuerySingleOrDefaultAsync<PrecedentSplitRow>(
+                new CommandDefinition(PrecedentSplitSql, new { themeKey }, cancellationToken: cancellationToken));
+
+            return row is null
+                ? null
+                : new PrecedentSplit(
+                    new SplitPrecedent(row.Kind, row.Number, row.Thesis, DateOnly.FromDateTime(row.JudgedAt), row.Link),
+                    row.LinkMethod,
+                    row.Similarity,
+                    row.SimilarityThreshold,
+                    row.MinJudged,
+                    new SplitSide(row.BeforeUpheld, row.BeforeJudged, row.BeforeRate),
+                    new SplitSide(row.AfterUpheld, row.AfterJudged, row.AfterRate),
+                    new PrecedentSource(
+                        PrecedentReader.SourceName,
+                        PrecedentReader.SourceUrl,
+                        new DateTimeOffset(DateTime.SpecifyKind(row.ExtractedAt, DateTimeKind.Utc))));
+        }
+        catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.ObjectNotInPrerequisiteState)
+        {
+            return null;
+        }
+    }
+
     private static DateOnly? ToDateOnly(DateTime? value) =>
         value is null ? null : DateOnly.FromDateTime(value.Value);
 
@@ -346,4 +393,38 @@ public sealed class ThemeDetailReader(NpgsqlDataSource dataSource, ILogger<Theme
         string PolarityLabel,
         short? MinJudgedForPercentage);
 
+    private sealed class PrecedentSplitRow
+    {
+        public string Kind { get; init; } = "";
+
+        public int Number { get; init; }
+
+        public string Thesis { get; init; } = "";
+
+        public DateTime JudgedAt { get; init; }
+
+        public string Link { get; init; } = "";
+
+        public DateTime ExtractedAt { get; init; }
+
+        public string LinkMethod { get; init; } = "";
+
+        public double Similarity { get; init; }
+
+        public double SimilarityThreshold { get; init; }
+
+        public int MinJudged { get; init; }
+
+        public long BeforeUpheld { get; init; }
+
+        public long BeforeJudged { get; init; }
+
+        public decimal? BeforeRate { get; init; }
+
+        public long AfterUpheld { get; init; }
+
+        public long AfterJudged { get; init; }
+
+        public decimal? AfterRate { get; init; }
+    }
 }
