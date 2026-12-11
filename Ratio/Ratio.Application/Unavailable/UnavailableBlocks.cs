@@ -39,6 +39,10 @@ public static class UnavailableBlocks
         new("relatedDoctrine", UnavailableReason.NotApplicable,
             "Não há doutrina relacionada a este tema acima do limiar de similaridade declarado.");
 
+    public static UnavailableBlock ThemeShifts() =>
+        new("themeShifts", UnavailableReason.NotApplicable,
+            "Nenhum tema mudou de forma significativa entre 2021–2024 e 2025–2026.");
+
     public static UnavailableBlock PrecedentSplit(PrecedentSplit? split) =>
         split is null
             ? new("precedentSplit", UnavailableReason.NotApplicable,

@@ -21,6 +21,8 @@ public sealed record ThemeSummary(
     public IReadOnlyList<string>? NumbersCourts { get; init; }
 
     public ThemeResultSummary? Summary { get; init; }
+
+    public ThemeShift? Shift { get; init; }
 }
 
 public sealed record ThemeOutcome(long Upheld, long Rejected, decimal? UpheldRatio, string? PolarityLabel);
